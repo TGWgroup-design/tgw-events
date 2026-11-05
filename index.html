@@ -375,6 +375,11 @@
     return "R" + parts.join(".");
   }
 
+  function formatDateNice(isoDate){
+    if (!isoDate) return "";
+    return new Date(isoDate + "T00:00:00Z").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  }
+
   function minPrice(ev){
     return Math.min.apply(null, ev.ticketTypes.map(function(t){ return t.price; }));
   }
@@ -711,6 +716,16 @@
 
     const total = lineItems.reduce(function(sum, li){ return sum + li.qty * li.price; }, 0);
 
+    const allowsPaymentPlan = !!ev.allowsPaymentPlan;
+    const depositAmount = Math.round(total * 50) / 100;
+    const balanceAmount = total - depositAmount;
+    const balanceDueDateStr = (function(){
+      if (!ev.eventDate) return "";
+      const d = new Date(ev.eventDate + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() - 7);
+      return d.toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    })();
+
     app.innerHTML =
       '<div class="wrap page-pad">' +
         '<a href="#/event/' + eventId + '" class="back-link">\u2190 Back to event</a>' +
@@ -724,6 +739,19 @@
             '</div>' +
             '<label class="field-label">Email<input type="email" name="email" autocomplete="email" required></label>' +
             '<label class="field-label">Phone<input type="tel" name="phone" autocomplete="tel" required></label>' +
+            (allowsPaymentPlan ?
+              '<h3>Payment plan</h3>' +
+              '<div class="pay-method-group">' +
+                '<label class="pay-method-card">' +
+                  '<input type="radio" name="paymentPlan" value="full" checked>' +
+                  '<div><p class="pay-method-title">Pay in full</p><p class="pay-method-desc">' + formatCurrency(total) + ' now.</p></div>' +
+                '</label>' +
+                '<label class="pay-method-card">' +
+                  '<input type="radio" name="paymentPlan" value="deposit">' +
+                  '<div><p class="pay-method-title">Pay a 50% deposit</p><p class="pay-method-desc">' + formatCurrency(depositAmount) + ' now, ' + formatCurrency(balanceAmount) + ' due by ' + balanceDueDateStr + '.</p></div>' +
+                '</label>' +
+              '</div>'
+            : '') +
             '<h3>How would you like to pay?</h3>' +
             '<div class="pay-method-group">' +
               (hasSnapscan ?
@@ -789,6 +817,7 @@
       const email = (fd.get("email") || "").trim();
       const phone = (fd.get("phone") || "").trim();
       const method = fd.get("payMethod");
+      const plan = allowsPaymentPlan ? (fd.get("paymentPlan") || "full") : "full";
       if (!firstName || !lastName || !email || !phone) return;
       const attendee = { firstName: firstName, lastName: lastName, email: email, phone: phone };
 
@@ -804,6 +833,7 @@
           eventId: ev.id,
           attendee: attendee,
           payMethod: method,
+          paymentPlan: plan,
           items: lineItems.map(function(li){ return { ticketTypeSlug: li.id, quantity: li.qty }; })
         })
       })
@@ -816,10 +846,16 @@
             return { name: li.name, qty: li.quantity, price: li.unitPriceCents / 100 };
           });
           const serverTotal = order.totalCents / 100;
+          const planInfo = {
+            paymentPlan: order.paymentPlan,
+            amountDueNow: order.amountDueNowCents / 100,
+            balance: order.paymentPlan === "deposit" ? order.balanceCents / 100 : null,
+            balanceDueDate: order.balanceDueDate
+          };
           if (method === "eft"){
-            goToEftInstructions(ev, serverLineItems, serverTotal, attendee, order.orderRef);
+            goToEftInstructions(ev, serverLineItems, serverTotal, attendee, order.orderRef, planInfo);
           } else {
-            goToSnapScanInstructions(ev, serverLineItems, serverTotal, attendee, order.orderRef);
+            goToSnapScanInstructions(ev, serverLineItems, serverTotal, attendee, order.orderRef, planInfo);
           }
         })
         .catch(function(){
@@ -830,8 +866,8 @@
     });
   }
 
-  function goToEftInstructions(ev, lineItems, total, attendee, orderRef){
-    lastEftOrder = { ev: ev, lineItems: lineItems, total: total, attendee: attendee, orderId: orderRef };
+  function goToEftInstructions(ev, lineItems, total, attendee, orderRef, planInfo){
+    lastEftOrder = { ev: ev, lineItems: lineItems, total: total, attendee: attendee, orderId: orderRef, planInfo: planInfo };
     navigate("#/eft-instructions");
   }
 
@@ -848,15 +884,20 @@
 
     const o = lastEftOrder;
     const ev = o.ev, lineItems = o.lineItems, total = o.total, attendee = o.attendee, orderId = o.orderId;
+    const planInfo = o.planInfo || { paymentPlan: "full", amountDueNow: total, balance: null, balanceDueDate: null };
+    const isDeposit = planInfo.paymentPlan === "deposit";
+    const amountDueNow = planInfo.amountDueNow;
     const bd = ev.bankDetails;
     const reference = (attendee.firstName + " " + attendee.lastName).trim();
 
+    const planNote = isDeposit ? " (50% deposit)" : "";
     const emailBody =
       "Hi TGW Events,\n\nI've made a bank transfer for the following order:\n\n" +
       "Order reference: " + orderId + "\n" +
       "Event: " + ev.title + "\n" +
       "Tickets: " + lineItems.map(function(li){ return li.qty + "x " + li.name; }).join(", ") + "\n" +
-      "Total: " + formatCurrency(total) + "\n" +
+      "Amount paid" + planNote + ": " + formatCurrency(amountDueNow) + "\n" +
+      (isDeposit ? "Remaining balance: " + formatCurrency(planInfo.balance) + " due by " + formatDateNice(planInfo.balanceDueDate) + "\n" : "") +
       "Name: " + attendee.firstName + " " + attendee.lastName + "\n" +
       "Email: " + attendee.email + "\n\n" +
       "Proof of payment is attached.\n\nThanks!";
@@ -867,7 +908,8 @@
       "Proof of payment for order " + orderId + "\n\n" +
       "Event: " + ev.title + "\n" +
       "Tickets: " + lineItems.map(function(li){ return li.qty + "x " + li.name; }).join(", ") + "\n" +
-      "Total: " + formatCurrency(total) + "\n" +
+      "Amount paid" + planNote + ": " + formatCurrency(amountDueNow) + "\n" +
+      (isDeposit ? "Remaining balance: " + formatCurrency(planInfo.balance) + " due by " + formatDateNice(planInfo.balanceDueDate) + "\n" : "") +
       "Name: " + attendee.firstName + " " + attendee.lastName + "\n\n" +
       "(Attaching proof of payment)";
     const waHref = ev.popContactLink ? ev.popContactLink + "?text=" + encodeURIComponent(waText) : null;
@@ -876,7 +918,7 @@
       '<div class="wrap page-pad eft-page">' +
         '<span class="status-badge">Pending \u00b7 awaiting payment confirmation</span>' +
         '<h1 class="page-title" style="margin-top:0;">Pay via bank transfer</h1>' +
-        '<p>Transfer the full amount into ' + escapeHtml(ev.organiser) + '\u2019s account below, then send us your proof of payment so we can confirm your spot.</p>' +
+        '<p>Transfer ' + (isDeposit ? 'your 50% deposit' : 'the full amount') + ' into ' + escapeHtml(ev.organiser) + '\u2019s account below, then send us your proof of payment so we can confirm your spot.</p>' +
 
         '<div class="order-summary">' +
           '<h3>Order summary</h3>' +
@@ -888,7 +930,13 @@
             }).join("") +
           '</div>' +
           '<div class="ticket-divider"></div>' +
-          '<div class="order-total-row"><span>Total due</span><span>' + formatCurrency(total) + '</span></div>' +
+          (isDeposit ?
+            '<div class="order-line"><span>Full ticket price</span><span>' + formatCurrency(total) + '</span></div>' +
+            '<div class="order-total-row"><span>50% deposit due now</span><span>' + formatCurrency(amountDueNow) + '</span></div>' +
+            '<p class="ticket-fineprint">Remaining balance of ' + formatCurrency(planInfo.balance) + ' due by ' + formatDateNice(planInfo.balanceDueDate) + '.</p>'
+          :
+            '<div class="order-total-row"><span>Total due</span><span>' + formatCurrency(amountDueNow) + '</span></div>'
+          ) +
         '</div>' +
 
         '<div class="bank-panel">' +
@@ -919,8 +967,8 @@
     wireCopyButtons();
   }
 
-  function goToSnapScanInstructions(ev, lineItems, total, attendee, orderRef){
-    lastSnapScanOrder = { ev: ev, lineItems: lineItems, total: total, attendee: attendee, orderId: orderRef };
+  function goToSnapScanInstructions(ev, lineItems, total, attendee, orderRef, planInfo){
+    lastSnapScanOrder = { ev: ev, lineItems: lineItems, total: total, attendee: attendee, orderId: orderRef, planInfo: planInfo };
     navigate("#/snapscan-instructions");
   }
 
@@ -937,15 +985,20 @@
 
     const o = lastSnapScanOrder;
     const ev = o.ev, lineItems = o.lineItems, total = o.total, attendee = o.attendee, orderId = o.orderId;
-    const amountCents = Math.round(total * 100);
+    const planInfo = o.planInfo || { paymentPlan: "full", amountDueNow: total, balance: null, balanceDueDate: null };
+    const isDeposit = planInfo.paymentPlan === "deposit";
+    const amountDueNow = planInfo.amountDueNow;
+    const amountCents = Math.round(amountDueNow * 100);
     const payUrl = SNAPSCAN_LINK + "?id=" + encodeURIComponent(orderId) + "&amount=" + amountCents + "&strict=true";
 
+    const planNote = isDeposit ? " (50% deposit)" : "";
     const emailBody =
       "Hi TGW Events,\n\nI've paid via SnapScan for the following order:\n\n" +
       "Order reference: " + orderId + "\n" +
       "Event: " + ev.title + "\n" +
       "Tickets: " + lineItems.map(function(li){ return li.qty + "x " + li.name; }).join(", ") + "\n" +
-      "Total: " + formatCurrency(total) + "\n" +
+      "Amount paid" + planNote + ": " + formatCurrency(amountDueNow) + "\n" +
+      (isDeposit ? "Remaining balance: " + formatCurrency(planInfo.balance) + " due by " + formatDateNice(planInfo.balanceDueDate) + "\n" : "") +
       "Name: " + attendee.firstName + " " + attendee.lastName + "\n" +
       "Email: " + attendee.email + "\n\n" +
       "Proof of payment is attached.\n\nThanks!";
@@ -968,17 +1021,23 @@
             }).join("") +
           '</div>' +
           '<div class="ticket-divider"></div>' +
-          '<div class="order-total-row"><span>Amount to send</span><span>' + formatCurrency(total) + '</span></div>' +
+          (isDeposit ?
+            '<div class="order-line"><span>Full ticket price</span><span>' + formatCurrency(total) + '</span></div>' +
+            '<div class="order-total-row"><span>50% deposit to send</span><span>' + formatCurrency(amountDueNow) + '</span></div>' +
+            '<p class="ticket-fineprint">Remaining balance of ' + formatCurrency(planInfo.balance) + ' due by ' + formatDateNice(planInfo.balanceDueDate) + '.</p>'
+          :
+            '<div class="order-total-row"><span>Amount to send</span><span>' + formatCurrency(amountDueNow) + '</span></div>'
+          ) +
         '</div>' +
 
-        '<a href="' + payUrl + '" target="_blank" rel="noopener" class="btn btn-brass btn-block">Pay ' + formatCurrency(total) + ' on SnapScan</a>' +
+        '<a href="' + payUrl + '" target="_blank" rel="noopener" class="btn btn-brass btn-block">Pay ' + formatCurrency(amountDueNow) + ' on SnapScan</a>' +
         '<p class="ticket-fineprint">Opens the SnapScan app on your phone, or shows a scannable code if you\u2019re on a computer.</p>' +
 
         '<details class="snapscan-fallback">' +
           '<summary>Prefer to scan instead?</summary>' +
           '<div class="bank-panel snapscan-panel">' +
             '<img src="' + SNAPSCAN_QR_DATA_URI + '" alt="TGW Events SnapScan QR code" class="snapscan-qr-img">' +
-            '<p class="ticket-fineprint">This code isn\u2019t linked to your order \u2014 you\u2019ll need to enter ' + formatCurrency(total) + ' and reference <strong>' + escapeHtml(orderId) + '</strong> yourself.</p>' +
+            '<p class="ticket-fineprint">This code isn\u2019t linked to your order \u2014 you\u2019ll need to enter ' + formatCurrency(amountDueNow) + ' and reference <strong>' + escapeHtml(orderId) + '</strong> yourself.</p>' +
           '</div>' +
         '</details>' +
 

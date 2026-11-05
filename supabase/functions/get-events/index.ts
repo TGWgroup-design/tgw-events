@@ -43,6 +43,7 @@ Deno.serve(async (req: Request) => {
       includes: ev.includes ?? [],
       image: ev.image_url,
       acceptsSnapscan: ev.accepts_snapscan,
+      allowsPaymentPlan: ev.allows_payment_plan,
       contactLink: ev.contact_link,
       contactLabel: ev.contact_label,
       popContactLink: ev.pop_contact_link,

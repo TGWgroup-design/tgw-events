@@ -53,6 +53,12 @@
     </div>
 
     <div class="card">
+      <h2 style="margin-top:0;">Outstanding balances</h2>
+      <p class="order-meta" style="margin-top:-.5rem;">Confirmed orders on a payment plan whose remaining balance hasn't been marked paid yet.</p>
+      <div id="balancesList"><p class="order-meta">Loading…</p></div>
+    </div>
+
+    <div class="card">
       <h2 style="margin-top:0;">Event services enquiries</h2>
       <div id="enquiriesList"><p class="order-meta">Loading…</p></div>
     </div>
@@ -182,10 +188,14 @@
       const row = document.createElement("div");
       row.className = "order-row";
       const itemsText = o.lineItems.map(function(li){ return li.quantity + "x " + escapeHtml(li.name); }).join(", ");
+      const isDeposit = o.paymentPlan === "deposit";
+      const amountText = isDeposit
+        ? formatRands(o.depositCents) + " deposit (of " + formatRands(o.totalCents) + " total, balance due " + escapeHtml(o.balanceDueDate) + ")"
+        : formatRands(o.totalCents);
       row.innerHTML =
         "<div>" +
           "<strong>" + escapeHtml(o.orderRef) + "</strong> — " + escapeHtml(o.eventTitle) + "<br>" +
-          "<span class=\"order-meta\">" + escapeHtml(o.attendeeName) + " · " + escapeHtml(o.attendeeEmail) + " · " + escapeHtml(o.payMethod.toUpperCase()) + " · " + itemsText + " · " + formatRands(o.totalCents) + "</span>" +
+          "<span class=\"order-meta\">" + escapeHtml(o.attendeeName) + " · " + escapeHtml(o.attendeeEmail) + " · " + escapeHtml(o.payMethod.toUpperCase()) + " · " + itemsText + " · " + amountText + "</span>" +
           "<p class=\"msg hidden\"></p>" +
         "</div>";
       const btn = document.createElement("button");
@@ -266,11 +276,63 @@
     });
   }
 
+  const balancesList = document.getElementById("balancesList");
+
+  async function loadBalances(){
+    balancesList.innerHTML = "<p class=\"order-meta\">Loading…</p>";
+    const result = await callFunction("list-outstanding-balances");
+    if (!result.ok){
+      balancesList.innerHTML = "<p class=\"msg error\">Couldn’t load balances.</p>";
+      return;
+    }
+    const orders = result.json.orders || [];
+    if (orders.length === 0){
+      balancesList.innerHTML = "<p class=\"order-meta\">No outstanding balances.</p>";
+      return;
+    }
+    balancesList.innerHTML = "";
+    orders.forEach(function(o){
+      const row = document.createElement("div");
+      row.className = "order-row";
+      row.innerHTML =
+        "<div>" +
+          "<strong>" + escapeHtml(o.orderRef) + "</strong> — " + escapeHtml(o.eventTitle) + "<br>" +
+          "<span class=\"order-meta\">" + escapeHtml(o.attendeeName) + " · " + escapeHtml(o.attendeeEmail) + " · " + escapeHtml(o.attendeePhone) + " · " + escapeHtml(o.payMethod.toUpperCase()) + "</span><br>" +
+          "<span class=\"order-meta\">Balance: " + formatRands(o.balanceCents) + " due by " + escapeHtml(o.balanceDueDate) + " (deposit of " + formatRands(o.depositCents) + " already paid)</span>" +
+          "<p class=\"msg hidden\"></p>" +
+        "</div>";
+      const btn = document.createElement("button");
+      btn.textContent = "Mark balance paid";
+      btn.addEventListener("click", async function(){
+        btn.disabled = true;
+        btn.textContent = "Saving…";
+        const msgEl = row.querySelector(".msg");
+        const result = await callFunction("mark-balance-paid", { orderId: o.id });
+        if (result.ok && result.json.success){
+          row.style.opacity = "0.5";
+          msgEl.textContent = "Balance marked as paid.";
+          msgEl.classList.remove("hidden", "error");
+          msgEl.classList.add("ok");
+          btn.remove();
+        } else {
+          btn.disabled = false;
+          btn.textContent = "Mark balance paid";
+          msgEl.textContent = "Failed: " + (result.json.error || "unknown error");
+          msgEl.classList.remove("hidden", "ok");
+          msgEl.classList.add("error");
+        }
+      });
+      row.appendChild(btn);
+      balancesList.appendChild(row);
+    });
+  }
+
   async function showLoggedIn(){
     loginCard.classList.add("hidden");
     appArea.classList.remove("hidden");
     signOutBtn.classList.remove("hidden");
     await loadOrders();
+    await loadBalances();
     await loadEnquiries();
   }
 

@@ -161,6 +161,17 @@ Deno.serve(async (req: Request) => {
       )
       .join("");
 
+    const balanceBlockHtml = order.payment_plan === "deposit" ? `
+        <div style="margin:20px 0;padding:16px;border:1px solid #e0c4c4;border-radius:8px;background:#fbf3f3;">
+          <p style="margin:0 0 8px;font-weight:600;">Payment plan</p>
+          <p style="margin:0 0 8px;">You've paid a 50% deposit of R${(order.deposit_cents / 100).toFixed(2)}. The remaining balance of <strong>R${(order.balance_cents / 100).toFixed(2)}</strong> is due by <strong>${new Date(order.balance_due_date + "T00:00:00Z").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</strong>.</p>
+          <p style="margin:0;">Please pay the balance the same way as your deposit (${order.pay_method === "eft" ? "bank transfer" : "SnapScan"}), using your order reference <strong>${order.order_ref}</strong> so we can match it.</p>
+          ${order.pay_method === "eft" ? `
+          <p style="margin:12px 0 0;">${event.bank_account_holder}<br>${event.bank_name}${event.bank_account_number ? `<br>Acc: ${event.bank_account_number}` : ""}${event.bank_branch_code ? `<br>Branch: ${event.bank_branch_code}` : ""}</p>
+          ` : ""}
+        </div>
+    ` : "";
+
     const html = `
       <div style="font-family:sans-serif;max-width:560px;margin:0 auto;">
         <h1 style="font-size:20px;">${event.title}</h1>
@@ -170,6 +181,7 @@ Deno.serve(async (req: Request) => {
         ${event.dress_code ? `<p><strong>Dress code:</strong> ${event.dress_code}</p>` : ""}
         <p>Order reference: ${order.order_ref}</p>
         ${ticketBlocksHtml}
+        ${balanceBlockHtml}
         <p style="color:#666;font-size:13px;">Show a QR code at the entrance to check in. A calendar invite is attached. All ticket sales are final.</p>
       </div>`;
 

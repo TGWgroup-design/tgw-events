@@ -13,7 +13,8 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const { eventId, attendee, payMethod, items } = body ?? {};
+    const { eventId, attendee, payMethod, items, paymentPlan } = body ?? {};
+    const plan = paymentPlan === "deposit" ? "deposit" : "full";
 
     if (
       typeof eventId !== "string" ||
@@ -50,6 +51,9 @@ Deno.serve(async (req: Request) => {
     }
     if (payMethod === "eft" && !event.bank_account_number) {
       return jsonResponse({ error: "payment_method_unavailable" }, 400);
+    }
+    if (plan === "deposit" && event.allows_payment_plan !== true) {
+      return jsonResponse({ error: "payment_plan_unavailable" }, 400);
     }
 
     const { data: ticketTypes, error: ttErr } = await admin
@@ -94,6 +98,17 @@ Deno.serve(async (req: Request) => {
     const totalCents = lineItems.reduce((sum, li) => sum + li.unitPriceCents * li.quantity, 0);
     const orderRef = generateOrderRef();
 
+    let depositCents: number | null = null;
+    let balanceCents: number | null = null;
+    let balanceDueDate: string | null = null;
+    if (plan === "deposit") {
+      depositCents = Math.round(totalCents / 2);
+      balanceCents = totalCents - depositCents;
+      const due = new Date(`${event.event_date}T00:00:00Z`);
+      due.setUTCDate(due.getUTCDate() - 7);
+      balanceDueDate = due.toISOString().slice(0, 10);
+    }
+
     const { data: order, error: orderErr } = await admin
       .from("orders")
       .insert({
@@ -106,6 +121,10 @@ Deno.serve(async (req: Request) => {
         pay_method: payMethod,
         status: "pending_payment",
         total_cents: totalCents,
+        payment_plan: plan,
+        deposit_cents: depositCents,
+        balance_cents: balanceCents,
+        balance_due_date: balanceDueDate,
       })
       .select()
       .single();
@@ -133,6 +152,11 @@ Deno.serve(async (req: Request) => {
       orderId: order.id,
       orderRef,
       totalCents,
+      amountDueNowCents: plan === "deposit" ? depositCents : totalCents,
+      paymentPlan: plan,
+      depositCents,
+      balanceCents,
+      balanceDueDate,
       event: {
         id: event.id,
         title: event.title,

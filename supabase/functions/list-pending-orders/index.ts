@@ -13,7 +13,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: orders, error: ordersErr } = await admin
       .from("orders")
-      .select("id, order_ref, event_id, attendee_first_name, attendee_last_name, attendee_email, pay_method, total_cents, created_at, events(title)")
+      .select("id, order_ref, event_id, attendee_first_name, attendee_last_name, attendee_email, pay_method, total_cents, payment_plan, deposit_cents, balance_cents, balance_due_date, created_at, events(title)")
       .eq("status", "pending_payment")
       .order("created_at", { ascending: true });
 
@@ -39,6 +39,10 @@ Deno.serve(async (req: Request) => {
       attendeeEmail: o.attendee_email,
       payMethod: o.pay_method,
       totalCents: o.total_cents,
+      paymentPlan: o.payment_plan,
+      depositCents: o.deposit_cents,
+      balanceCents: o.balance_cents,
+      balanceDueDate: o.balance_due_date,
       createdAt: o.created_at,
       lineItems: (items ?? [])
         .filter((it: any) => it.order_id === o.id)
