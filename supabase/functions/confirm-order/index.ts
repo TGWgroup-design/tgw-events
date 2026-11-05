@@ -169,6 +169,7 @@ Deno.serve(async (req: Request) => {
           ${order.pay_method === "eft" ? `
           <p style="margin:12px 0 0;">${event.bank_account_holder}<br>${event.bank_name}${event.bank_account_number ? `<br>Acc: ${event.bank_account_number}` : ""}${event.bank_branch_code ? `<br>Branch: ${event.bank_branch_code}` : ""}</p>
           ` : ""}
+          <p style="margin:12px 0 0;font-size:13px;color:#8b2330;">No refund if the balance isn't paid or the booking is cancelled.</p>
         </div>
     ` : "";
 

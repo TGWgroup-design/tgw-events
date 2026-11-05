@@ -748,7 +748,7 @@
                 '</label>' +
                 '<label class="pay-method-card">' +
                   '<input type="radio" name="paymentPlan" value="deposit">' +
-                  '<div><p class="pay-method-title">Pay a 50% deposit</p><p class="pay-method-desc">' + formatCurrency(depositAmount) + ' now, ' + formatCurrency(balanceAmount) + ' due by ' + balanceDueDateStr + '.</p></div>' +
+                  '<div><p class="pay-method-title">Pay a 50% deposit</p><p class="pay-method-desc">' + formatCurrency(depositAmount) + ' now to secure your booking, ' + formatCurrency(balanceAmount) + ' due by ' + balanceDueDateStr + '. No refund if the balance isn’t paid or you cancel.</p></div>' +
                 '</label>' +
               '</div>'
             : '') +
@@ -933,7 +933,7 @@
           (isDeposit ?
             '<div class="order-line"><span>Full ticket price</span><span>' + formatCurrency(total) + '</span></div>' +
             '<div class="order-total-row"><span>50% deposit due now</span><span>' + formatCurrency(amountDueNow) + '</span></div>' +
-            '<p class="ticket-fineprint">Remaining balance of ' + formatCurrency(planInfo.balance) + ' due by ' + formatDateNice(planInfo.balanceDueDate) + '.</p>'
+            '<p class="ticket-fineprint">Remaining balance of ' + formatCurrency(planInfo.balance) + ' due by ' + formatDateNice(planInfo.balanceDueDate) + '. No refund if the balance isn’t paid or you cancel.</p>'
           :
             '<div class="order-total-row"><span>Total due</span><span>' + formatCurrency(amountDueNow) + '</span></div>'
           ) +
@@ -1024,7 +1024,7 @@
           (isDeposit ?
             '<div class="order-line"><span>Full ticket price</span><span>' + formatCurrency(total) + '</span></div>' +
             '<div class="order-total-row"><span>50% deposit to send</span><span>' + formatCurrency(amountDueNow) + '</span></div>' +
-            '<p class="ticket-fineprint">Remaining balance of ' + formatCurrency(planInfo.balance) + ' due by ' + formatDateNice(planInfo.balanceDueDate) + '.</p>'
+            '<p class="ticket-fineprint">Remaining balance of ' + formatCurrency(planInfo.balance) + ' due by ' + formatDateNice(planInfo.balanceDueDate) + '. No refund if the balance isn’t paid or you cancel.</p>'
           :
             '<div class="order-total-row"><span>Amount to send</span><span>' + formatCurrency(amountDueNow) + '</span></div>'
           ) +
