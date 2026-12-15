@@ -48,6 +48,7 @@ Deno.serve(async (req: Request) => {
       contactLabel: ev.contact_label,
       popContactLink: ev.pop_contact_link,
       popContactLabel: ev.pop_contact_label,
+      recapLink: ev.recap_link,
       ticketTypes: ticketTypes
         .filter((tt) => tt.event_id === ev.id)
         .map((tt) => ({

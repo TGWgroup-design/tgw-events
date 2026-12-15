@@ -597,6 +597,7 @@
               '<span class="status-badge">Past event</span>' +
               '<h3>This event has already taken place</h3>' +
               '<p class="ticket-fineprint">Tickets are no longer available for ' + escapeHtml(ev.title) + '. Check the homepage for what\u2019s currently on sale.</p>' +
+              (ev.recapLink ? '<a href="' + escapeHtml(ev.recapLink) + '" target="_blank" rel="noopener" class="btn btn-brass btn-block">View recap on Instagram</a>' : '') +
               '<a href="#/" class="btn btn-outline btn-block">See upcoming events</a>' +
             '</aside>'
           :
