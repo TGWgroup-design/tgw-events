@@ -464,7 +464,7 @@
         '</div>' +
         (featured ?
           '<div class="hero-feature arch">' +
-            '<img src="' + (featured.image || POSTER_DATA_URI) + '" alt="' + escapeHtml(featured.title) + ' poster" class="hero-feature-img">' +
+            '<img src="' + (featured.image || POSTER_DATA_URI) + '" alt="' + escapeHtml(featured.title + ' poster, ' + featured.presents + ', ' + featured.dateDisplay) + '" class="hero-feature-img">' +
             '<div class="hero-feature-overlay">' +
               '<p class="hero-feature-label">' + (isPastEvent(featured) ? 'Recently hosted' : 'Now booking') + '</p>' +
               '<h3>' + escapeHtml(featured.title) + '</h3>' +
@@ -519,7 +519,7 @@
   function eventCardHTML(ev){
     return (
       '<article class="event-card">' +
-        '<div class="event-card-image arch"><img src="' + (ev.image || POSTER_DATA_URI) + '" alt="' + escapeHtml(ev.title) + ' poster"></div>' +
+        '<div class="event-card-image arch"><img src="' + (ev.image || POSTER_DATA_URI) + '" alt="' + escapeHtml(ev.title + ' poster, ' + ev.presents + ', ' + ev.dateDisplay) + '"></div>' +
         '<div class="event-card-body">' +
           '<p class="event-card-org">' + escapeHtml(ev.presents) + '</p>' +
           '<h3>' + escapeHtml(ev.title) + '</h3>' +
@@ -536,7 +536,7 @@
   function pastEventCardHTML(ev){
     return (
       '<article class="event-card event-card-past">' +
-        '<div class="event-card-image arch"><img src="' + (ev.image || POSTER_DATA_URI) + '" alt="' + escapeHtml(ev.title) + ' poster"></div>' +
+        '<div class="event-card-image arch"><img src="' + (ev.image || POSTER_DATA_URI) + '" alt="' + escapeHtml(ev.title + ' poster, ' + ev.presents + ', ' + ev.dateDisplay) + '"></div>' +
         '<div class="event-card-body">' +
           '<p class="event-card-org">' + escapeHtml(ev.presents) + '</p>' +
           '<h3>' + escapeHtml(ev.title) + '</h3>' +
@@ -572,7 +572,7 @@
     app.innerHTML =
       '<div class="wrap page-pad"><a href="#/" class="back-link">\u2190 All events</a></div>' +
       '<section class="event-hero arch">' +
-        '<img src="' + (ev.image || POSTER_DATA_URI) + '" alt="' + escapeHtml(ev.title) + ' poster" class="event-hero-img">' +
+        '<img src="' + (ev.image || POSTER_DATA_URI) + '" alt="' + escapeHtml(ev.title + ' poster, ' + ev.presents + ', ' + ev.dateDisplay) + '" class="event-hero-img">' +
         '<div class="event-hero-overlay">' +
           '<p class="event-hero-org">' + escapeHtml(ev.presents) + '</p>' +
           '<h1>' + escapeHtml(ev.title) + '</h1>' +
